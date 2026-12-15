@@ -305,6 +305,13 @@ class GuestNetworkSyncTests(unittest.TestCase):
         self.assertEqual(ap["guest_ssid"], "GEST")
         self.assertEqual(ap["guest_password"], "Ruhul78485@@")
 
+    def test_06_root_serves_web_dashboard_html(self):
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/html", resp.headers.get("content-type", ""))
+        self.assertIn("HOTSPOT DAY", resp.text)
+        self.assertIn("Guest Network", resp.text)
+
 
 if __name__ == "__main__":
     unittest.main()

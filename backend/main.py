@@ -6,6 +6,7 @@ from typing import Optional
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from .database import connect, init_db
@@ -16,6 +17,7 @@ from .router_sync import (
     apply_synced_credentials,
     sync_access_point,
 )
+from .web_dashboard import DASHBOARD_HTML
 
 sync_worker = RouterSyncWorker()
 
@@ -94,6 +96,11 @@ class PaymentIntentIn(BaseModel):
     plan_id: int
     provider: str
     idempotency_key: Optional[str] = None
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def web_dashboard():
+    return DASHBOARD_HTML
 
 
 @app.get("/health")

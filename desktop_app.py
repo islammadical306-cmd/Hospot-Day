@@ -155,10 +155,41 @@ class HotspotDay(tk.Tk):
         last_at = ap.get("last_synced_at") or "—"
         sync_lbl.config(text=f"Router Sync: {auto_txt} | Status: {last_status} | Last: {last_at}")
 
+    def _start_local_backend(self):
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", "8765"],
+            cwd=base_dir,
+            creationflags=creation_flags,
+        )
+        self.after(1500, self.refresh_dashboard)
+
     def refresh_dashboard(self):
         self.clear("Overview", "overview")
-        data = self.request("/dashboard")
+        data = self.request("/dashboard", silent=True)
         if data is None:
+            card = tk.Frame(self.body, bg="white", highlightbackground="#e1e7f0", highlightthickness=1)
+            card.pack(fill="x", pady=12)
+            tk.Label(
+                card,
+                text="Backend API চালু নেই (http://127.0.0.1:8765)",
+                bg="white",
+                fg="#b91c1c",
+                font=("Segoe UI", 13, "bold"),
+            ).pack(anchor="w", padx=18, pady=(16, 6))
+            tk.Label(
+                card,
+                text="ডেস্কটপ ড্যাশবোর্ডে ডেটা দেখার জন্য লোকাল Backend সার্ভার চালু থাকা প্রয়োজন। নিচের বাটনে ক্লিক করে এখনই চালু করুন অথবা run_backend.bat চালান।",
+                bg="white",
+                fg="#475569",
+                wraplength=760,
+                justify="left",
+            ).pack(anchor="w", padx=18, pady=(0, 12))
+            btns = tk.Frame(card, bg="white")
+            btns.pack(anchor="w", padx=18, pady=(0, 16))
+            ttk.Button(btns, text="Start Local Backend & Retry", command=self._start_local_backend).pack(side="left")
+            ttk.Button(btns, text="Retry Connection", command=self.refresh_dashboard).pack(side="left", padx=8)
             return
         aps = self.request("/access-points", silent=True) or []
         self.label(self.body, "সিস্টেম সারসংক্ষেপ", 15, True)
@@ -198,7 +229,7 @@ class HotspotDay(tk.Tk):
             state["visible"] = not state["visible"]
             toggle_btn.config(text="Hide" if state["visible"] else "Show")
             if aps:
-                self._update_overview_guest_card({"guest_ssid": state["ssid"], "guest_password": state["password"], **aps[0]})
+                self._update_overview_guest_card({**aps[0], "guest_ssid": state["ssid"], "guest_password": state["password"]})
 
         def copy_pw():
             if not state["password"]:
