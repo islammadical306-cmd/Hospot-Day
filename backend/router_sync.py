@@ -1,6 +1,7 @@
 import html
 import logging
 import re
+import socket
 import threading
 import time
 from datetime import datetime
@@ -402,3 +403,246 @@ class RouterSyncWorker:
             except Exception as exc:
                 logger.warning("Router sync worker tick failed: %s", exc)
             self._stop.wait(self.poll_tick_seconds)
+
+
+def probe_cudy_router(router_ip: str, timeout: float = 1.5) -> dict:
+    """Check TCP reachability of common web admin ports on a Cudy router."""
+    base_url = _normalize_base_url(router_ip)
+    parsed = urlparse(base_url)
+    host = parsed.hostname or ""
+    ports_to_check = [parsed.port] if parsed.port else [80, 443, 8080, 8443]
+    open_ports = []
+    for port in ports_to_check:
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                open_ports.append(port)
+        except OSError:
+            pass
+    return {"host": host, "base_url": base_url, "reachable": bool(open_ports), "open_ports": open_ports}
+
+
+def _find_section_name(sections: dict, target_ssid: str, want_guest: bool = True) -> Optional[str]:
+    target_norm = (target_ssid or "").strip().lower()
+    best_name = None
+    best_score = 0
+    for sec_name, sec in sections.items():
+        if not isinstance(sec, dict) or sec.get(".type") not in (None, "wifi-iface"):
+            continue
+        ssid = str(sec.get("ssid", "")).strip().lower()
+        network = str(sec.get("network", "")).strip().lower()
+        is_guest_sec = ("guest" in str(sec_name).lower()) or ("guest" in network)
+        if want_guest != is_guest_sec and (not target_norm or ssid != target_norm):
+            continue
+        score = 1
+        if target_norm and ssid == target_norm:
+            score += 10
+        if want_guest and is_guest_sec:
+            score += 5
+        if not want_guest and not is_guest_sec:
+            score += 5
+        if score > best_score:
+            best_score = score
+            best_name = sec_name
+    return best_name
+
+
+def push_cudy_guest_state(
+    adapter: str,
+    router_ip: str,
+    username: str,
+    password: str,
+    guest_ssid: str,
+    guest_password: str,
+    enabled: bool,
+    client_isolation: bool = True,
+    timeout: float = 5.0,
+) -> dict:
+    """Push guest network enable/disable, SSID, key, and isolation to a Cudy/OpenWrt router."""
+    if adapter == "manual":
+        return {"pushed": False, "mode": "manual", "note": "Manual adapter selected; local state updated only."}
+    if not router_ip or not password:
+        return {"pushed": False, "mode": "unconfigured", "note": "Router IP/admin password not configured."}
+
+    base_url = _normalize_base_url(router_ip)
+    values = {
+        "disabled": "0" if enabled else "1",
+        "ssid": guest_ssid,
+        "isolate": "1" if client_isolation else "0",
+    }
+    if guest_password:
+        values["key"] = guest_password
+
+    if adapter == "openwrt_ubus":
+        ubus_url = f"{base_url}/ubus"
+        try:
+            login_resp = requests.post(
+                ubus_url,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "call",
+                    "params": [
+                        "00000000000000000000000000000000",
+                        "session",
+                        "login",
+                        {"username": username or "root", "password": password},
+                    ],
+                },
+                timeout=timeout,
+                verify=False,
+            ).json()
+            res = login_resp.get("result") or []
+            if len(res) < 2 or res[0] != 0:
+                raise RouterSyncError("OpenWrt ubus authentication failed.")
+            sid = res[1]["ubus_rpc_session"]
+            uci_get = requests.post(
+                ubus_url,
+                json={"jsonrpc": "2.0", "id": 2, "method": "call", "params": [sid, "uci", "get", {"config": "wireless"}]},
+                timeout=timeout,
+                verify=False,
+            ).json()
+            sections = ((uci_get.get("result") or [None, {}])[1] or {}).get("values", {})
+            sec_name = _find_section_name(sections, guest_ssid, want_guest=True)
+            if not sec_name:
+                raise RouterSyncError(f"Guest wireless section '{guest_ssid}' not found in router UCI.")
+            set_resp = requests.post(
+                ubus_url,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "call",
+                    "params": [sid, "uci", "set", {"config": "wireless", "section": sec_name, "values": values}],
+                },
+                timeout=timeout,
+                verify=False,
+            ).json()
+            if (set_resp.get("result") or [1])[0] != 0:
+                raise RouterSyncError("OpenWrt uci.set rejected guest network update.")
+            requests.post(
+                ubus_url,
+                json={"jsonrpc": "2.0", "id": 4, "method": "call", "params": [sid, "uci", "commit", {"config": "wireless"}]},
+                timeout=timeout,
+                verify=False,
+            )
+            requests.post(
+                ubus_url,
+                json={"jsonrpc": "2.0", "id": 5, "method": "call", "params": [sid, "network", "reload", {}]},
+                timeout=timeout,
+                verify=False,
+            )
+            return {"pushed": True, "mode": "openwrt_ubus", "section": sec_name}
+        except requests.RequestException as exc:
+            raise RouterSyncError(f"Cannot reach OpenWrt ubus router: {exc}") from exc
+
+    if adapter == "cudy_luci":
+        sess = requests.Session()
+        sess.verify = False
+        try:
+            resp = sess.post(
+                f"{base_url}/cgi-bin/luci",
+                data={"luci_username": username or "admin", "luci_password": password},
+                timeout=timeout,
+                allow_redirects=True,
+            )
+        except requests.RequestException as exc:
+            raise RouterSyncError(f"Cannot reach Cudy router at {base_url}: {exc}") from exc
+        if resp.status_code in (401, 403):
+            raise RouterSyncError("Cudy router rejected admin credentials.")
+        stok_match = re.search(r"(;stok=[A-Za-z0-9]+)", resp.url) or re.search(r"(;stok=[A-Za-z0-9]+)", resp.text)
+        stok = stok_match.group(1) if stok_match else ""
+        luci_prefix = f"{base_url}/cgi-bin/luci{stok}"
+        try:
+            all_res = sess.post(
+                f"{luci_prefix}/rpc/uci",
+                json={"method": "get_all", "params": ["wireless"]},
+                timeout=timeout,
+            )
+            if all_res.status_code == 200 and isinstance(all_res.json().get("result"), dict):
+                sec_name = _find_section_name(all_res.json()["result"], guest_ssid, want_guest=True)
+                if sec_name:
+                    for k, v in values.items():
+                        sess.post(
+                            f"{luci_prefix}/rpc/uci",
+                            json={"method": "set", "params": ["wireless", sec_name, k, v]},
+                            timeout=timeout,
+                        )
+                    sess.post(
+                        f"{luci_prefix}/rpc/uci",
+                        json={"method": "commit", "params": ["wireless"]},
+                        timeout=timeout,
+                    )
+                    return {"pushed": True, "mode": "cudy_luci_rpc", "section": sec_name}
+        except Exception:
+            pass
+        return {
+            "pushed": False,
+            "mode": "cudy_luci_readonly",
+            "note": "Cudy LuCI web session reached, but /rpc/uci write endpoint is unavailable on this firmware; apply toggle in Cudy Admin UI if needed.",
+        }
+
+    raise RouterSyncError(f"Unsupported adapter: {adapter}")
+
+
+def provision_cudy_router(ap_id: int, demo_mode: bool = False) -> dict:
+    """Verify Cudy WR1200 reachability/credentials (or activate local demo mode) and mark AP provisioned."""
+    with connect() as c:
+        row = c.execute("SELECT * FROM access_points WHERE id=?", (ap_id,)).fetchone()
+        if not row:
+            raise RouterSyncError("Access point not found.")
+
+    now = _now_iso()
+    if demo_mode:
+        with connect() as c:
+            c.execute(
+                """UPDATE access_points
+                   SET status='provisioned', tunnel_exit_mode='demo_local_mode',
+                       last_sync_status='demo_provisioned', last_sync_error='', updated_at=?
+                   WHERE id=?""",
+                (now, ap_id),
+            )
+            c.execute(
+                "INSERT INTO audit_logs(actor, action, details) VALUES(?,?,?)",
+                ("admin", "cudy.provisioned_demo", f"ap_id={ap_id}"),
+            )
+        return {
+            "ok": True,
+            "mode": "demo_local_mode",
+            "status": "provisioned",
+            "message": "লোকাল পিসি ডেমো মোডে Cudy AP সক্রিয় করা হয়েছে (বাস্তব রাউটার সংযুক্ত নয়)।",
+        }
+
+    if not row["router_ip"]:
+        raise RouterSyncError("Cudy রাউটারের IP (যেমন 192.168.10.1) লিখুন অথবা Demo Mode ব্যবহার করুন।")
+
+    probe = probe_cudy_router(row["router_ip"])
+    if not probe["reachable"]:
+        raise RouterSyncError(f"রাউটার {probe['host']} পোর্টে (80/443/8080/8443) সাড়া দিচ্ছে না।")
+
+    if row["router_adapter"] != "manual" and row["router_password"]:
+        remote_ssid, remote_pass = fetch_guest_credentials_from_router(
+            adapter=row["router_adapter"],
+            router_ip=row["router_ip"],
+            username=row["router_username"] or "admin",
+            password=row["router_password"],
+            target_ssid=row["guest_ssid"],
+        )
+        apply_synced_credentials(ap_id, remote_ssid, remote_pass, source="cudy_provision")
+
+    with connect() as c:
+        c.execute(
+            """UPDATE access_points
+               SET status='provisioned', tunnel_exit_mode='cudy_direct', updated_at=?
+               WHERE id=?""",
+            (now, ap_id),
+        )
+        c.execute(
+            "INSERT INTO audit_logs(actor, action, details) VALUES(?,?,?)",
+            ("admin", "cudy.provisioned_live", f"ap_id={ap_id};ip={row['router_ip']};ports={probe['open_ports']}"),
+        )
+    return {
+        "ok": True,
+        "mode": "cudy_live",
+        "status": "provisioned",
+        "probe": probe,
+        "message": f"Cudy রাউটার ({probe['host']}) যাচাই ও Provision সম্পন্ন হয়েছে।",
+    }

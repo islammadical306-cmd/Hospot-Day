@@ -1,6 +1,12 @@
-# Hotspot Day — Full Windows Foundation (v0.1)
+# স্বাধীন হটস্পট (Shadhin Hotspot) — Windows PC Application
 
-এটি আপনার নির্বাচিত **Full + Windows** সংস্করণের প্রথম runnable foundation।
+সারা বাংলাদেশ এক ওয়াইফাই জোন: **স্বাধীন হটস্পট** পিসি অ্যাপ্লিকেশন (Windows Desktop Control Center + FastAPI Backend + Web Captive Portal + Cudy WR1200 Adapter)।
+
+## প্রধান ফিচারসমূহ
+- **আমি হটস্পট নিবো (Guest Portal `/portal` ও PC App):** বাংলা/English সুইচ, মোবাইল নম্বর + OTP লগইন, প্রথমবার ৩০ মিনিট / ২০০ MB ফ্রি ট্রায়াল, স্বচ্ছ প্যাক তালিকা (`৳১০`, `৳৩০`, `৳১৫০`), bKash/Nagad/Rocket/Card পেমেন্ট ইন্টেন্ট ও Early Renewal (আগের বাকি সময় নষ্ট না হয়ে যোগ হয়), ব্যক্তিগত ড্যাশবোর্ড।
+- **আমি হটস্পট দিবো (Host Hub & Cudy WR1200):** Sharing ON/OFF সুইচ, সময়সূচি (`09:00–22:00`), সর্বোচ্চ গেস্ট ও স্পিড লিমিট, Host Priority, ৩০% আয় ও bKash/Nagad Payout, গেস্টের নম্বর গোপন রেখে ছদ্মনাম (`Guest #...`) ও ১ চাপে ব্লক, Client/LAN Isolation, নিজস্ব Wi-Fi পাসওয়ার্ড রোটেশন + QR কোড এবং নতুন ডিভাইস অ্যালার্ট।
+- **Cudy WR1200 Integration ও Auto-Sync:** `GEST` গেস্ট নেটওয়ার্ক সংরক্ষণ, রাউটারে পাসওয়ার্ড বদলালে অটো-সিঙ্ক (`cudy_luci` / `openwrt_ubus`), পোর্ট প্রোবিং ও সেটআপ অ্যাসিস্ট্যান্ট।
+- **PDF ইউজার ম্যানুয়াল:** বিস্তারিত চালানোর নির্দেশিকা [Shadhin_Hotspot_User_Guide_BN.pdf](Shadhin_Hotspot_User_Guide_BN.pdf) ফাইলে দেওয়া আছে (পুনরায় তৈরি করতে `python docs/generate_user_guide_pdf.py` চালান)।
 
 ## চালানোর নিয়ম
 1. Windows 10/11-এ Python 3.10+ ইনস্টল করুন (PATH-এ `py`/`python` চালু রাখুন)।

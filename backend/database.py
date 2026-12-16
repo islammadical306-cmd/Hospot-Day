@@ -25,25 +25,53 @@ def connect():
     return con
 
 
-def _ensure_ap_columns(c: sqlite3.Connection) -> None:
-    """Safely add guest-network and router-sync columns to older SQLite databases."""
-    existing = {row["name"] for row in c.execute("PRAGMA table_info(access_points)").fetchall()}
-    migrations = [
-        ("guest_password", "TEXT NOT NULL DEFAULT ''"),
-        ("router_ip", "TEXT NOT NULL DEFAULT ''"),
-        ("router_adapter", "TEXT NOT NULL DEFAULT 'cudy_luci'"),
-        ("router_username", "TEXT NOT NULL DEFAULT 'admin'"),
-        ("router_password", "TEXT NOT NULL DEFAULT ''"),
-        ("auto_sync_enabled", "INTEGER NOT NULL DEFAULT 0"),
-        ("sync_interval_seconds", "INTEGER NOT NULL DEFAULT 60"),
-        ("last_synced_at", "TEXT DEFAULT ''"),
-        ("last_sync_status", "TEXT NOT NULL DEFAULT 'not_configured'"),
-        ("last_sync_error", "TEXT NOT NULL DEFAULT ''"),
-        ("updated_at", "TEXT DEFAULT CURRENT_TIMESTAMP"),
-    ]
+def _ensure_columns(c: sqlite3.Connection, table: str, migrations: list[tuple[str, str]]) -> None:
+    """Safely add new columns to existing SQLite tables."""
+    existing = {row["name"] for row in c.execute(f"PRAGMA table_info({table})").fetchall()}
     for col, col_def in migrations:
         if col not in existing:
-            c.execute(f"ALTER TABLE access_points ADD COLUMN {col} {col_def}")
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_def}")
+
+
+def _ensure_ap_columns(c: sqlite3.Connection) -> None:
+    """Safely add guest-network, schedule, and security columns to access_points."""
+    _ensure_columns(
+        c,
+        "access_points",
+        [
+            ("guest_password", "TEXT NOT NULL DEFAULT ''"),
+            ("router_ip", "TEXT NOT NULL DEFAULT ''"),
+            ("router_adapter", "TEXT NOT NULL DEFAULT 'cudy_luci'"),
+            ("router_username", "TEXT NOT NULL DEFAULT 'admin'"),
+            ("router_password", "TEXT NOT NULL DEFAULT ''"),
+            ("auto_sync_enabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("sync_interval_seconds", "INTEGER NOT NULL DEFAULT 60"),
+            ("last_synced_at", "TEXT DEFAULT ''"),
+            ("last_sync_status", "TEXT NOT NULL DEFAULT 'not_configured'"),
+            ("last_sync_error", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT DEFAULT CURRENT_TIMESTAMP"),
+            ("schedule_enabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("schedule_start", "TEXT NOT NULL DEFAULT '09:00'"),
+            ("schedule_end", "TEXT NOT NULL DEFAULT '22:00'"),
+            ("host_priority", "INTEGER NOT NULL DEFAULT 1"),
+            ("client_isolation", "INTEGER NOT NULL DEFAULT 1"),
+            ("lan_isolation", "INTEGER NOT NULL DEFAULT 1"),
+            ("tunnel_exit_mode", "TEXT NOT NULL DEFAULT 'server_tunnel_pending'"),
+            ("private_ssid", "TEXT NOT NULL DEFAULT 'Home-Private-WiFi'"),
+            ("private_password", "TEXT NOT NULL DEFAULT ''"),
+            ("new_device_alert", "INTEGER NOT NULL DEFAULT 1"),
+            ("require_device_approval", "INTEGER NOT NULL DEFAULT 0"),
+        ],
+    )
+    _ensure_columns(
+        c,
+        "guests",
+        [
+            ("alias", "TEXT NOT NULL DEFAULT ''"),
+            ("trial_used", "INTEGER NOT NULL DEFAULT 0"),
+            ("blocked", "INTEGER NOT NULL DEFAULT 0"),
+        ],
+    )
 
 
 def init_db():
@@ -113,8 +141,38 @@ def init_db():
           actor TEXT NOT NULL, action TEXT NOT NULL,
           details TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS otp_codes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          phone TEXT NOT NULL,
+          code TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'guest',
+          expires_at TEXT NOT NULL,
+          verified INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS home_devices (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          access_point_id INTEGER NOT NULL REFERENCES access_points(id),
+          device_name TEXT NOT NULL,
+          mac_address TEXT NOT NULL,
+          ip_address TEXT DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'pending',
+          first_seen_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          last_seen_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(access_point_id, mac_address)
+        );
+        CREATE TABLE IF NOT EXISTS payout_requests (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          host_id INTEGER NOT NULL REFERENCES hosts(id),
+          provider TEXT NOT NULL,
+          account_phone TEXT NOT NULL,
+          amount_paisa INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'requested',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
         """)
         _ensure_ap_columns(c)
+        c.execute("UPDATE guests SET alias = 'Guest #' || (1000 + id) WHERE alias = ''")
 
         count = c.execute("SELECT COUNT(*) FROM plans").fetchone()[0]
         if count == 0:

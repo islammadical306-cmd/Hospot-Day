@@ -26,7 +26,7 @@ def tcp_check(host,port,timeout=1.5):
 class CudyAssistant(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Hotspot Day | Cudy WR1200 Setup Assistant")
+        self.title("স্বাধীন হটস্পট | Cudy WR1200 Setup Assistant")
         self.geometry("900x720"); self.minsize(780,620); self.configure(bg=BG)
         self.gateway=tk.StringVar(value=get_default_gateway())
         self.hw=tk.StringVar(value="অজানা")
@@ -36,8 +36,8 @@ class CudyAssistant(tk.Tk):
 
     def _ui(self):
         head=tk.Frame(self,bg=NAVY);head.pack(fill="x")
-        tk.Label(head,text="CUDY WR1200",bg=NAVY,fg="white",font=("Segoe UI",19,"bold")).pack(anchor="w",padx=22,pady=(18,2))
-        tk.Label(head,text="Router compatibility & safe setup assistant",bg=NAVY,fg="#bdcbe0",font=("Segoe UI",9)).pack(anchor="w",padx=24,pady=(0,18))
+        tk.Label(head,text="স্বাধীন হটস্পট • CUDY WR1200",bg=NAVY,fg="white",font=("Segoe UI",19,"bold")).pack(anchor="w",padx=22,pady=(18,2))
+        tk.Label(head,text="Shadhin Hotspot router compatibility & safe setup assistant",bg=NAVY,fg="#bdcbe0",font=("Segoe UI",9)).pack(anchor="w",padx=24,pady=(0,18))
         body=tk.Frame(self,bg=BG);body.pack(fill="both",expand=True,padx=22,pady=16)
         tk.Label(body,text="১. রাউটার শনাক্ত করুন",bg=BG,fg="#17243b",font=("Segoe UI",13,"bold")).pack(anchor="w")
         row=tk.Frame(body,bg=BG);row.pack(fill="x",pady=8)

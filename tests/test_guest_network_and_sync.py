@@ -305,12 +305,110 @@ class GuestNetworkSyncTests(unittest.TestCase):
         self.assertEqual(ap["guest_ssid"], "GEST")
         self.assertEqual(ap["guest_password"], "Ruhul78485@@")
 
-    def test_06_root_serves_web_dashboard_html(self):
+    def test_06_root_and_portal_serve_shadhin_hotspot_html(self):
         resp = self.client.get("/")
         self.assertEqual(resp.status_code, 200)
         self.assertIn("text/html", resp.headers.get("content-type", ""))
-        self.assertIn("HOTSPOT DAY", resp.text)
+        self.assertIn("স্বাধীন হটস্পট", resp.text)
         self.assertIn("Guest Network", resp.text)
+
+        portal = self.client.get("/portal")
+        self.assertEqual(portal.status_code, 200)
+        self.assertIn("স্বাধীন হটস্পট", portal.text)
+
+    def test_07_guest_otp_trial_payment_and_early_renewal(self):
+        ap = self.client.get("/access-points").json()[0]
+        ap_id = ap["id"]
+        # Provision in demo mode and turn sharing ON
+        prov = self.client.post(f"/access-points/{ap_id}/cudy/provision", json={"demo_mode": True})
+        self.assertEqual(prov.status_code, 200)
+        ctrl = self.client.put(
+            f"/access-points/{ap_id}/host-controls",
+            json={
+                "sharing_enabled": True,
+                "schedule_enabled": True,
+                "schedule_start": "09:00",
+                "schedule_end": "22:00",
+                "max_guests": 10,
+                "guest_speed_mbps": 5,
+                "host_priority": True,
+                "client_isolation": True,
+                "lan_isolation": True,
+            },
+        )
+        self.assertEqual(ctrl.status_code, 200)
+        self.assertTrue(ctrl.json()["sharing_enabled"])
+
+        # OTP send & verify
+        phone = "01711223344"
+        otp_send = self.client.post("/guest/otp/send", json={"phone": phone, "role": "guest"})
+        self.assertEqual(otp_send.status_code, 200)
+        code = otp_send.json()["demo_otp"]
+        otp_ver = self.client.post("/guest/otp/verify", json={"phone": phone, "code": code})
+        self.assertEqual(otp_ver.status_code, 200)
+        self.assertTrue(otp_ver.json()["guest"]["alias"].startswith("Guest #"))
+
+        # Free trial once
+        tr1 = self.client.post("/guest/trial/activate", json={"guest_phone": phone, "access_point_id": ap_id})
+        self.assertEqual(tr1.status_code, 200)
+        self.assertEqual(tr1.json()["trial_minutes"], 30)
+        tr2 = self.client.post("/guest/trial/activate", json={"guest_phone": phone, "access_point_id": ap_id})
+        self.assertEqual(tr2.status_code, 409)
+
+        # Paid plan + early renewal extends existing session
+        plan = self.client.get("/plans").json()[0]
+        intent = self.client.post(
+            "/payments/intents",
+            json={"guest_phone": phone, "host_id": ap["host_id"], "plan_id": plan["id"], "provider": "bkash"},
+        )
+        self.assertEqual(intent.status_code, 200)
+        pid = intent.json()["payment_id"]
+        ver = self.client.post(f"/payments/{pid}/verify-demo", json={"access_point_id": ap_id})
+        self.assertEqual(ver.status_code, 200)
+        self.assertTrue(ver.json()["extended"])
+
+        gdash = self.client.get(f"/guest/dashboard?phone={phone}").json()
+        self.assertGreaterEqual(gdash["active_session"]["remaining_minutes"], 80)
+
+    def test_08_host_privacy_earnings_block_security_and_qr(self):
+        ap = self.client.get("/access-points").json()[0]
+        ap_id = ap["id"]
+        hdash = self.client.get(f"/host/dashboard?host_id={ap['host_id']}").json()
+        self.assertGreater(hdash["earnings"]["gross_sales_paisa"], 0)
+        self.assertEqual(
+            hdash["earnings"]["host_share_paisa"],
+            round(hdash["earnings"]["gross_sales_paisa"] * 0.30),
+        )
+        # Ensure host never sees guest phone numbers
+        self.assertGreaterEqual(len(hdash["active_guests"]), 1)
+        guest_entry = hdash["active_guests"][0]
+        self.assertNotIn("phone", guest_entry)
+        self.assertTrue(guest_entry["alias"].startswith("Guest #"))
+
+        # Host requests payout
+        payout = self.client.post(
+            "/host/payouts",
+            json={"host_id": ap["host_id"], "provider": "bkash", "account_phone": "01700000000"},
+        )
+        self.assertEqual(payout.status_code, 200)
+
+        # Host blocks guest in 1 click -> terminates active session
+        blk = self.client.post(f"/host/guests/{guest_entry['guest_id']}/block", json={"blocked": True})
+        self.assertEqual(blk.status_code, 200)
+        hdash_after = self.client.get(f"/host/dashboard?host_id={ap['host_id']}").json()
+        self.assertEqual(len(hdash_after["active_guests"]), 0)
+
+        # Rotate private Wi-Fi password + QR
+        rot = self.client.post(f"/access-points/{ap_id}/private-wifi/rotate", json={"private_ssid": "ChachaHome"})
+        self.assertEqual(rot.status_code, 200)
+        self.assertIn("WIFI:T:WPA;S:ChachaHome;P:", rot.json()["wifi_qr_payload"])
+        self.assertTrue(rot.json()["qr_png_base64"])
+
+        # Home device alert & approve
+        dev = self.client.post("/host/devices/simulate-alert", json={"access_point_id": ap_id, "device_name": "Neighbor Phone"}).json()
+        act = self.client.post(f"/host/devices/{dev['id']}/action", json={"action": "blocked"})
+        self.assertEqual(act.status_code, 200)
+        self.assertEqual(act.json()["status"], "blocked")
 
 
 if __name__ == "__main__":

@@ -3,13 +3,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hotspot Day | Web Control Center</title>
+  <title>স্বাধীন হটস্পট | Web Control Center</title>
   <style>
     :root {
       --bg: #f2f5fa;
-      --navy: #101d36;
-      --navy-hover: #243958;
+      --navy: #0f1f3d;
+      --navy-hover: #21375f;
       --blue: #2563eb;
+      --emerald: #059669;
       --card: #ffffff;
       --border: #e1e7f0;
       --text: #17243b;
@@ -28,7 +29,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       min-height: 100vh;
     }
     .sidebar {
-      width: 230px;
+      width: 240px;
       background: var(--navy);
       color: #fff;
       padding: 24px 12px;
@@ -38,7 +39,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       gap: 6px;
     }
     .brand { font-size: 19px; font-weight: 700; padding: 0 12px; }
-    .subbrand { font-size: 11px; color: #a8b8d0; letter-spacing: 0.6px; padding: 0 12px 18px; }
+    .subbrand { font-size: 11px; color: #a8b8d0; letter-spacing: 0.5px; padding: 0 12px 18px; }
     .nav-btn {
       background: transparent;
       border: 0;
@@ -90,8 +91,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       cursor: pointer;
       font-size: 13px;
       font-weight: 600;
+      text-decoration: none;
     }
     .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.green { background: var(--emerald); border-color: var(--emerald); color: #fff; }
     .btn:hover { opacity: 0.92; }
     .form-grid {
       display: grid;
@@ -122,19 +125,20 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand">◉ HOTSPOT DAY</div>
-    <div class="subbrand">WEB CONTROL CENTER</div>
-    <button class="nav-btn active" onclick="showTab('overview', this)">Overview</button>
-    <button class="nav-btn" onclick="showTab('aps', this)">Access Points &amp; Sync</button>
-    <button class="nav-btn" onclick="showTab('hosts', this)">Hosts</button>
-    <button class="nav-btn" onclick="showTab('plans', this)">Plans</button>
+    <div class="brand">◉ স্বাধীন হটস্পট</div>
+    <div class="subbrand">SHADHIN HOTSPOT CENTER</div>
+    <button class="nav-btn active" onclick="showTab('overview', this)">Overview (সারসংক্ষেপ)</button>
+    <button class="nav-btn" onclick="showTab('aps', this)">Cudy রাউটার ও Auto-Sync</button>
+    <button class="nav-btn" onclick="showTab('hosts', this)">Hosts (হোস্ট তালিকা)</button>
+    <button class="nav-btn" onclick="showTab('plans', this)">Plans (প্যাকেজ)</button>
     <button class="nav-btn" onclick="showTab('logs', this)">Audit Logs</button>
+    <a class="nav-btn" href="/portal" target="_blank">Guest Portal (/portal) ↗</a>
     <a class="nav-btn" href="/docs" target="_blank">API Docs (/docs) ↗</a>
   </aside>
 
   <main class="main">
     <header class="topbar">
-      <h1 id="pageTitle">Overview</h1>
+      <h1 id="pageTitle">Overview — স্বাধীন হটস্পট</h1>
       <span id="apiStatus" class="status-pill">● Connecting…</span>
     </header>
 
@@ -148,29 +152,30 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </div>
 
         <div class="card">
-          <div class="stat-label">Guest Network (স্থায়ী তথ্য)</div>
+          <div class="stat-label">Guest Network (স্থায়ী তথ্য — Cudy WR1200)</div>
           <div class="row" style="margin-top:8px;">
             <span>Guest Network Name: <strong id="ovSsid" class="mono">—</strong></span>
             <span>Password: <strong id="ovPass" class="mono">••••••••</strong></span>
             <button class="btn" id="ovToggleBtn" onclick="toggleOverviewPw()">Show</button>
             <button class="btn" onclick="copyGuestPw()">Copy</button>
-            <button class="btn primary" onclick="showTab('aps', document.querySelectorAll('.nav-btn')[1])">Configure Sync</button>
+            <button class="btn primary" onclick="showTab('aps', document.querySelectorAll('.nav-btn')[1])">Cudy Sync সেটিংস</button>
+            <a class="btn green" href="/portal" target="_blank">Guest Captive Portal খুলুন ↗</a>
           </div>
           <div id="ovSyncInfo" class="muted" style="margin-top:10px;">Router Sync: —</div>
         </div>
 
         <div class="card" style="color:#805b22;">
-          রাউটার এখনো provision করা না থাকলে বাস্তব Guest Wi-Fi চালু হবে না। পেমেন্ট API webhook যাচাই না হওয়া পর্যন্ত কোনো গেস্টকে ইন্টারনেট দেওয়া হয় না।
+          সারা দেশ এক ওয়াইফাই জোন — যে নেট দিবে তার জন্য ৩০% আয় ও সম্পূর্ণ প্রাইভেসি/আইসোলেশন শিল্ড, আর যে নেট নিবে তার জন্য ওয়ান-ট্যাপ OTP লগইন ও কম দামে প্যাক। পিসি থেকে পূর্ণ Host/Guest/Cudy নিয়ন্ত্রণ করতে Windows Desktop App ব্যবহার করুন।
         </div>
       </section>
 
       <section id="tab-aps" class="hidden">
         <div class="card">
-          <h3 style="margin-top:0;">Access Points</h3>
+          <h3 style="margin-top:0;">Access Points (Cudy WR1200)</h3>
           <div style="overflow-x:auto;">
             <table>
               <thead>
-                <tr><th>ID</th><th>Host</th><th>Name</th><th>Model</th><th>Guest SSID</th><th>Router IP</th><th>Auto Sync</th><th>Sync Status</th></tr>
+                <tr><th>ID</th><th>Host</th><th>Name</th><th>Model</th><th>Guest SSID</th><th>Router IP</th><th>Sharing</th><th>Auto Sync</th><th>Sync Status</th></tr>
               </thead>
               <tbody id="apsBody"></tbody>
             </table>
@@ -178,7 +183,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Guest Network ও Router Auto-Sync সেটিংস</h3>
+          <h3 style="margin-top:0;">Guest Network ও Cudy Router Auto-Sync সেটিংস</h3>
           <div class="form-grid">
             <div><label>Guest Network Name (SSID)</label><input id="fSsid" type="text" /></div>
             <div><label>Guest Password</label><input id="fGuestPw" type="text" /></div>
@@ -237,10 +242,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     let currentGuestPw = '';
 
     const titles = {
-      overview: 'Overview',
-      aps: 'Access Points & Router Auto-Sync',
-      hosts: 'Hosts',
-      plans: 'Plans',
+      overview: 'Overview — স্বাধীন হটস্পট',
+      aps: 'Cudy রাউটার ও Auto-Sync',
+      hosts: 'Hosts (হোস্ট তালিকা)',
+      plans: 'Plans (প্যাকেজ)',
       logs: 'Audit Logs'
     };
 
@@ -287,7 +292,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         : (currentGuestPw ? '•'.repeat(Math.max(8, currentGuestPw.length)) : '(খালি)');
       const mode = ap.auto_sync_enabled ? 'চালু (Auto-Sync ON)' : 'বন্ধ (Manual)';
       document.getElementById('ovSyncInfo').textContent =
-        `Router Sync: ${mode} | Status: ${ap.last_sync_status || 'not_configured'} | Last: ${ap.last_synced_at || '—'}`;
+        `Router Sync: ${mode} | Status: ${ap.last_sync_status || 'not_configured'} | Sharing: ${ap.sharing_enabled ? 'ON' : 'OFF'}`;
     }
 
     function toggleOverviewPw() {
@@ -369,8 +374,12 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         renderOverviewGuest(aps[0]);
 
         if (currentTab === 'aps') {
-          fillTable('apsBody', aps.map(a => ({ ...a, auto_sync_text: a.auto_sync_enabled ? 'ON' : 'OFF' })),
-            ['id','host_name','name','router_model','guest_ssid','router_ip','auto_sync_text','last_sync_status']);
+          fillTable('apsBody', aps.map(a => ({
+            ...a,
+            sharing_text: a.sharing_enabled ? 'ON' : 'OFF',
+            auto_sync_text: a.auto_sync_enabled ? 'ON' : 'OFF'
+          })),
+            ['id','host_name','name','router_model','guest_ssid','router_ip','sharing_text','auto_sync_text','last_sync_status']);
           if (aps.length) populateApForm(aps.find(a => a.id === selectedApId) || aps[0], !!forceForm);
         } else if (currentTab === 'hosts') {
           fillTable('hostsBody', await api('/hosts'), ['id','name','phone','location','status','commission_rate']);
@@ -387,6 +396,231 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     loadAll(true);
     setInterval(() => loadAll(false), 10000);
+  </script>
+</body>
+</html>
+"""
+
+PORTAL_HTML = """<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>স্বাধীন হটস্পট | Guest Portal</title>
+  <style>
+    :root { --bg:#eef3f9; --navy:#0f1f3d; --blue:#2563eb; --green:#059669; --card:#fff; --border:#dce4f0; --muted:#64748b; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:#17243b; }
+    .head { background:var(--navy); color:#fff; padding:18px 20px; display:flex; justify-content:space-between; align-items:center; }
+    .wrap { max-width:760px; margin:20px auto; padding:0 16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:16px; }
+    .btn { border:1px solid var(--border); background:#fff; padding:9px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
+    .btn.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+    .btn.green { background:var(--green); border-color:var(--green); color:#fff; }
+    input, select { width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:15px; margin-top:6px; }
+    .plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+    .plan-box { border:1px solid var(--border); border-radius:10px; padding:14px; background:#fafcff; }
+    .hidden { display:none; }
+    .muted { color:var(--muted); font-size:13px; }
+  </style>
+</head>
+<body>
+  <header class="head">
+    <div>
+      <div id="hdrTitle" style="font-size:20px;font-weight:700;">◉ স্বাধীন হটস্পট</div>
+      <div id="hdrSub" style="font-size:12px;color:#b8c7e0;">কোনো পাসওয়ার্ড ঝামেলা নয় — নিজের নাম্বারে নিরাপদ ইন্টারনেট</div>
+    </div>
+    <button class="btn" onclick="toggleLang()" id="langBtn">English</button>
+  </header>
+
+  <div class="wrap">
+    <div class="card">
+      <h3 id="loginTitle" style="margin-top:0;">১. মোবাইল নম্বর ও OTP দিয়ে লগইন</h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <input id="phone" type="text" placeholder="017XXXXXXXX" style="flex:1;min-width:190px;" />
+        <button class="btn primary" onclick="sendOtp()" id="sendOtpBtn">OTP পাঠান</button>
+      </div>
+      <div id="otpBox" class="hidden" style="margin-top:10px;">
+        <div id="demoOtpHint" class="muted" style="margin-bottom:6px;"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <input id="otpCode" type="text" placeholder="6-digit OTP" style="flex:1;min-width:150px;" />
+          <button class="btn green" onclick="verifyOtp()" id="verifyOtpBtn">লগইন করুন</button>
+        </div>
+      </div>
+      <div id="guestStatus" class="muted" style="margin-top:10px;"></div>
+    </div>
+
+    <div id="trialCard" class="card hidden">
+      <h3 id="trialTitle" style="margin-top:0;">প্রথমবার? ফ্রি ট্রায়াল নিন!</h3>
+      <p id="trialDesc" class="muted">৩০ মিনিট ও ২০০ MB একদম ফ্রি — আগে চালিয়ে দেখুন, ভালো লাগলে প্যাক কিনুন।</p>
+      <button class="btn green" onclick="activateTrial()" id="trialBtn">ফ্রি ট্রায়াল চালু করুন</button>
+    </div>
+
+    <div id="plansCard" class="card">
+      <h3 id="plansTitle" style="margin-top:0;">২. স্বচ্ছ প্ল্যান বেছে নিন (সিম প্যাকের চেয়ে সাশ্রয়ী)</h3>
+      <div style="margin-bottom:10px;">
+        <label class="muted" id="payMethodLbl">পেমেন্ট মাধ্যম:</label>
+        <select id="provider">
+          <option value="bkash">bKash (বিকাশ)</option>
+          <option value="nagad">Nagad (নগদ)</option>
+          <option value="rocket">Rocket (রকেট)</option>
+          <option value="card">Bank Card (কার্ড)</option>
+        </select>
+      </div>
+      <div id="plansGrid" class="plans"></div>
+    </div>
+
+    <div id="dashCard" class="card hidden">
+      <h3 id="dashTitle" style="margin-top:0;">আমার ড্যাশবোর্ড (একান্ত ব্যক্তিগত)</h3>
+      <div id="dashContent"></div>
+    </div>
+  </div>
+
+  <script>
+    let lang = 'bn';
+    let currentPhone = '';
+    const text = {
+      bn: {
+        hdrTitle: '◉ স্বাধীন হটস্পট',
+        hdrSub: 'কোনো পাসওয়ার্ড ঝামেলা নয় — নিজের নাম্বারে নিরাপদ ইন্টারনেট',
+        langBtn: 'English',
+        loginTitle: '১. মোবাইল নম্বর ও OTP দিয়ে লগইন',
+        sendOtpBtn: 'OTP পাঠান',
+        verifyOtpBtn: 'লগইন করুন',
+        trialTitle: 'প্রথমবার? ফ্রি ট্রায়াল নিন!',
+        trialDesc: '৩০ মিনিট ও ২০০ MB একদম ফ্রি — আগে চালিয়ে দেখুন, ভালো লাগলে প্যাক কিনুন।',
+        trialBtn: 'ফ্রি ট্রায়াল চালু করুন',
+        plansTitle: '২. স্বচ্ছ প্ল্যান বেছে নিন (সিম প্যাকের চেয়ে সাশ্রয়ী)',
+        payMethodLbl: 'পেমেন্ট মাধ্যম:',
+        dashTitle: 'আমার ড্যাশবোর্ড (একান্ত ব্যক্তিগত)',
+        buy: 'কিনুন / রিনিউ করুন'
+      },
+      en: {
+        hdrTitle: '◉ Shadhin Hotspot',
+        hdrSub: 'No shared wall password — login safely with your own mobile number',
+        langBtn: 'বাংলা',
+        loginTitle: '1. Login with Mobile Number & OTP',
+        sendOtpBtn: 'Send OTP',
+        verifyOtpBtn: 'Verify & Login',
+        trialTitle: 'First Time? Claim Your Free Trial!',
+        trialDesc: '30 minutes & 200 MB free — test speed first, buy a plan when satisfied.',
+        trialBtn: 'Activate Free Trial',
+        plansTitle: '2. Choose a Transparent Plan',
+        payMethodLbl: 'Payment Method:',
+        dashTitle: 'My Private Guest Dashboard',
+        buy: 'Buy / Early Renew'
+      }
+    };
+
+    function applyLang() {
+      const t = text[lang];
+      Object.keys(t).forEach(k => { const el = document.getElementById(k); if (el) el.textContent = t[k]; });
+      loadPlans();
+    }
+    function toggleLang() { lang = lang === 'bn' ? 'en' : 'bn'; applyLang(); }
+
+    async function api(path, opts) {
+      const r = await fetch(path, opts);
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.detail || ('HTTP ' + r.status));
+      return data;
+    }
+
+    async function sendOtp() {
+      currentPhone = document.getElementById('phone').value.trim();
+      const res = await api('/guest/otp/send', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ phone: currentPhone, role:'guest' })
+      });
+      document.getElementById('otpBox').classList.remove('hidden');
+      document.getElementById('demoOtpHint').textContent = res.demo_otp
+        ? `Dev Demo OTP: ${res.demo_otp} (লাইভ SMS gateway সংযুক্ত হলে ফোনে যাবে)`
+        : res.message;
+    }
+
+    async function verifyOtp() {
+      const code = document.getElementById('otpCode').value.trim();
+      const res = await api('/guest/otp/verify', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ phone: currentPhone, code })
+      });
+      document.getElementById('guestStatus').textContent = `Logged in as ${res.guest.alias} | Client Isolation: Active`;
+      document.getElementById('trialCard').classList.toggle('hidden', !!res.guest.trial_used);
+      await loadGuestDash();
+    }
+
+    async function activateTrial() {
+      const aps = await api('/access-points');
+      if (!aps.length) return;
+      await api('/guest/trial/activate', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ guest_phone: currentPhone, access_point_id: aps[0].id })
+      });
+      document.getElementById('trialCard').classList.add('hidden');
+      await loadGuestDash();
+      alert('৩০ মিনিট / ২০০ MB ফ্রি ট্রায়াল চালু হয়েছে!');
+    }
+
+    async function buyPlan(planId) {
+      if (!currentPhone) { alert('আগে মোবাইল নম্বর দিয়ে OTP লগইন করুন।'); return; }
+      const aps = await api('/access-points');
+      const ap = aps[0];
+      const provider = document.getElementById('provider').value;
+      const intent = await api('/payments/intents', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ guest_phone: currentPhone, host_id: ap.host_id, plan_id: planId, provider })
+      });
+      if (confirm(`Payment ID #${intent.payment_id} (${provider}) তৈরি হয়েছে। Dev Demo Mode-এ পেমেন্ট verify করে নেট চালু করবেন?`)) {
+        await api(`/payments/${intent.payment_id}/verify-demo`, {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({ access_point_id: ap.id })
+        });
+        await loadGuestDash();
+      }
+    }
+
+    async function loadPlans() {
+      const plans = await api('/plans');
+      const grid = document.getElementById('plansGrid');
+      grid.innerHTML = '';
+      plans.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'plan-box';
+        const priceTk = (p.price_paisa / 100).toFixed(0);
+        const title = document.createElement('div');
+        title.style.cssText = 'font-size:17px;font-weight:700;';
+        title.textContent = `${p.name} — ৳${priceTk}`;
+        const meta = document.createElement('div');
+        meta.className = 'muted';
+        meta.style.margin = '6px 0';
+        meta.textContent = `${p.speed_mbps} Mbps • ${p.data_mb} MB • ${p.device_limit} Device`;
+        const btn = document.createElement('button');
+        btn.className = 'btn primary';
+        btn.textContent = text[lang].buy;
+        btn.onclick = () => buyPlan(p.id);
+        div.append(title, meta, btn);
+        grid.appendChild(div);
+      });
+    }
+
+    async function loadGuestDash() {
+      if (!currentPhone) return;
+      const d = await api('/guest/dashboard?phone=' + encodeURIComponent(currentPhone));
+      document.getElementById('dashCard').classList.remove('hidden');
+      const el = document.getElementById('dashContent');
+      el.innerHTML = '';
+      const active = d.active_session;
+      const p1 = document.createElement('p');
+      p1.textContent = `Alias: ${d.guest.alias} | Monthly Spend: ৳${(d.monthly_spend_paisa/100).toFixed(2)} | 14-day Data: ${d.last_14_days_mb} MB`;
+      const p2 = document.createElement('p');
+      p2.textContent = active
+        ? `Active Pack: ${active.plan_name} (Remaining: ${active.remaining_minutes} min, ${active.remaining_mb} MB)`
+        : 'Active Pack: কোনো সক্রিয় প্যাক নেই';
+      const p3 = document.createElement('p');
+      p3.className = 'muted';
+      p3.textContent = d.privacy_note;
+      el.append(p1, p2, p3);
+    }
+
+    applyLang();
   </script>
 </body>
 </html>
